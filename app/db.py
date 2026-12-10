@@ -91,7 +91,7 @@ class Store:
     def next_job(self):
         with self.connect() as c:
             row = c.execute(
-                "SELECT j.*,e.folder_id FROM jobs j JOIN events e ON e.id=j.event_id "
+                "SELECT j.*,e.folder_id,e.name AS event_name,e.event_date FROM jobs j JOIN events e ON e.id=j.event_id "
                 "WHERE j.status='queued' ORDER BY j.id LIMIT 1"
             ).fetchone()
             if row:
