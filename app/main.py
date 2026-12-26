@@ -150,7 +150,7 @@ async def worker(application: Application):
             continue
         path = None
         try:
-            file = await application.bot.get_file(job["telegram_file_id"])
+            file = await application.bot.get_file(job["telegram_file_id"], read_timeout=1800, connect_timeout=30, write_timeout=60, pool_timeout=60)
             fd, path = tempfile.mkstemp(prefix="upload_", dir=str(DATA_DIR))
             os.close(fd)
             await file.download_to_drive(custom_path=path)
@@ -158,7 +158,16 @@ async def worker(application: Application):
                 drive.upload, SETTINGS, path, job["folder_id"], job["filename"], job["mime_type"]
             )
             STORE.completed(job["id"], drive_id)
-            await application.bot.send_message(job["chat_id"], f'✅ Збережено: {job["filename"]}')
+            if drive_id and SETTINGS.get("TELEGRAM_LOCAL_API_URL"):
+                try:
+                    from app.cache import release
+                    await asyncio.to_thread(release, file.file_path, path)
+                except Exception:
+                    logging.warning("Cache cleanup skipped for completed upload")
+            try:
+                await application.bot.send_message(job["chat_id"], f'✅ Збережено: {job["filename"]}')
+            except Exception:
+                logging.warning("Upload completed but notification failed")
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -215,3 +224,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
